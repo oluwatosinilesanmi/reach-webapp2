@@ -1,0 +1,21 @@
+# Virtual environments
+venv/
+_venv/
+.venv/
+env/
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Uploaded data / runtime artifacts
+uploads/
+*.sqlite
+*.db
+
+# OS / editor
+.DS_Store
+.vscode/
+*.log

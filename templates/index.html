@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Reach Coverage Analysis v2 — FIPV OBR</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+<style>
+:root{
+  --brand:#0d6efd;--pass:#198754;--fail:#dc3545;
+  --bg:#eef2f7;--card:#fff;--border:#dee2e6;--text:#1a1a2e;--muted:#6c757d;
+  --r:12px;--sh:0 2px 14px rgba(0,0,0,.07);
+  /* coverage category colours */
+  --fully:#15803d;--partial:#f59e0b;--poorly:#ef4444;--notvis:#94a3b8;
+}
+*{box-sizing:border-box;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);}
+
+/* ── topbar ── */
+.topbar{background:linear-gradient(135deg,#0d1b2a,#1a3a5c);color:#fff;
+  padding:.9rem 2rem;display:flex;align-items:center;gap:1rem;
+  box-shadow:0 2px 10px rgba(0,0,0,.3);}
+.topbar .logo{width:40px;height:40px;background:var(--brand);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:1.3rem;}
+.topbar h1{font-size:1.1rem;font-weight:700;margin:0;}
+.topbar p{font-size:.7rem;margin:0;opacity:.7;}
+.topbar .pill{margin-left:auto;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:.22rem .75rem;font-size:.7rem;}
+
+/* ── tabs ── */
+.main-tabs{background:#1a3a5c;border:none;padding:0 1.5rem;}
+.main-tabs .nav-link{color:rgba(255,255,255,.6);border:none;border-radius:0;
+  padding:.6rem 1.1rem;font-size:.82rem;font-weight:500;transition:all .2s;}
+.main-tabs .nav-link:hover{color:#fff;background:rgba(255,255,255,.08);}
+.main-tabs .nav-link.active{color:#fff;background:rgba(255,255,255,.15);
+  border-bottom:3px solid var(--brand);}
+
+/* ── layout ── */
+.wrap{max-width:1380px;margin:0 auto;padding:1.6rem 1.4rem 5rem;}
+
+/* ── cards ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh);margin-bottom:1.1rem;}
+.card-header{background:transparent;border-bottom:1px solid var(--border);
+  padding:.8rem 1.2rem;display:flex;align-items:center;gap:.55rem;
+  font-weight:600;font-size:.89rem;}
+.sbadge{background:var(--brand);color:#fff;width:23px;height:23px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:.68rem;font-weight:700;flex-shrink:0;}
+
+/* ── upload grid ── */
+.upload-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem;}
+@media(max-width:860px){.upload-grid{grid-template-columns:repeat(2,1fr);}}
+.dz{border:2px dashed var(--border);border-radius:10px;padding:1.2rem .7rem;
+  text-align:center;cursor:pointer;transition:all .2s;background:#f9fbfc;
+  position:relative;min-height:125px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:.22rem;}
+.dz:hover,.dz.over{border-color:var(--brand);background:#eef4ff;}
+.dz.done{border-color:#a8d5b5;background:#f0fff5;}
+.dz input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dz-ic{font-size:1.65rem;}.dz-type{font-size:.65rem;font-weight:700;letter-spacing:.4px;
+  text-transform:uppercase;border-radius:4px;padding:.08rem .45rem;}
+.dz-title{font-size:.78rem;font-weight:600;}.dz-hint{font-size:.7rem;color:var(--muted);}
+.dz-ok{font-size:.74rem;font-weight:600;color:var(--pass);display:none;}
+.dz.done .dz-ok{display:block;}
+.col-st{font-size:.71rem;margin-top:.35rem;display:flex;align-items:center;gap:.28rem;}
+.col-st.ok{color:var(--pass);}.col-st.err{color:var(--fail);}.col-st.ld{color:var(--brand);}
+
+/* ── col config ── */
+.cc-title{font-size:.71rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;
+  color:var(--muted);margin-bottom:.5rem;display:flex;align-items:center;gap:.35rem;}
+.cc-grid{display:grid;gap:.7rem;}
+.g6{grid-template-columns:repeat(6,1fr);}
+.g3{grid-template-columns:repeat(3,1fr);}
+@media(max-width:860px){.g6{grid-template-columns:repeat(3,1fr);}.g3{grid-template-columns:repeat(2,1fr);}}
+.cf label{font-size:.71rem;font-weight:500;color:var(--muted);margin-bottom:.2rem;display:block;}
+.cf select{width:100%;font-size:.78rem;border-radius:7px;
+  border:1px solid var(--border);padding:.32rem .55rem;background:#fff;outline:none;}
+.cf select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(13,110,253,.1);}
+.cf select:disabled{background:#f5f5f5;color:#aaa;}
+
+/* ── settings ── */
+.sf label{font-size:.75rem;font-weight:500;color:var(--muted);margin-bottom:.2rem;display:block;}
+.sf input{width:100%;font-size:.79rem;border-radius:7px;
+  border:1px solid var(--border);padding:.32rem .55rem;outline:none;}
+.sf input:focus{border-color:var(--brand);}
+
+/* ── run btn ── */
+.btn-run{background:linear-gradient(135deg,var(--brand),#0052d4);color:#fff;border:none;
+  border-radius:10px;padding:.75rem 2.1rem;font-size:.92rem;font-weight:600;
+  box-shadow:0 4px 14px rgba(13,110,253,.35);transition:transform .15s,box-shadow .15s;}
+.btn-run:hover:not(:disabled){transform:translateY(-2px);color:#fff;
+  box-shadow:0 6px 20px rgba(13,110,253,.45);}
+.btn-run:disabled{opacity:.5;cursor:not-allowed;}
+
+/* ── progress ── */
+#progress-section{display:none;}
+.step-track{display:flex;overflow-x:auto;margin-bottom:1.1rem;gap:0;}
+.st-item{flex:1;min-width:70px;text-align:center;position:relative;}
+.st-item:not(:last-child)::after{content:'';position:absolute;top:16px;left:50%;
+  width:100%;height:2px;background:#dee2e6;z-index:0;}
+.st-item.done::after{background:var(--pass);}
+.st-icon{width:32px;height:32px;border-radius:50%;border:2px solid #dee2e6;
+  background:#fff;display:inline-flex;align-items:center;justify-content:center;
+  font-size:.85rem;position:relative;z-index:1;transition:all .3s;}
+.st-item.active .st-icon{border-color:var(--brand);background:#eef4ff;color:var(--brand);}
+.st-item.done   .st-icon{border-color:var(--pass);background:var(--pass);color:#fff;}
+.st-item.err    .st-icon{border-color:var(--fail);background:var(--fail);color:#fff;}
+.st-label{font-size:.6rem;color:var(--muted);margin-top:.28rem;line-height:1.25;}
+.st-item.active .st-label{color:var(--brand);font-weight:600;}
+.st-item.done   .st-label{color:var(--pass);}
+.prog-bar-wrap{background:#e9ecef;border-radius:10px;height:8px;overflow:hidden;margin-bottom:.8rem;}
+.prog-bar-fill{height:100%;background:linear-gradient(90deg,var(--brand),#6610f2);
+  border-radius:10px;transition:width .4s ease;}
+.log-console{background:#0d1117;color:#e6edf3;font-family:'Courier New',monospace;
+  font-size:.7rem;border-radius:10px;padding:.8rem;height:220px;
+  overflow-y:auto;white-space:pre-wrap;line-height:1.5;}
+
+/* ── stat cards ── */
+#results-section,.map-wrap,.summary-wrap{display:none;}
+.stat-card{border-radius:var(--r);padding:1rem 1.2rem;
+  display:flex;align-items:center;gap:.8rem;color:#fff;}
+.si{font-size:1.65rem;opacity:.9;}.sv{font-size:1.65rem;font-weight:700;line-height:1.1;}
+.sl{font-size:.7rem;opacity:.82;margin-top:.08rem;}
+.sc-tot {background:linear-gradient(135deg,#1e3c72,#2a5298);}
+.sc-vis {background:linear-gradient(135deg,#11998e,#38ef7d);color:#003d35;}
+.sc-full{background:linear-gradient(135deg,#14532d,#16a34a);}
+.sc-part{background:linear-gradient(135deg,#78350f,#d97706);}
+.sc-poor{background:linear-gradient(135deg,#7f1d1d,#dc2626);}
+.sc-nv  {background:linear-gradient(135deg,#374151,#6b7280);}
+.sc-gts {background:linear-gradient(135deg,#7b2ff7,#c44dff);}
+.sc-et  {background:linear-gradient(135deg,#f7971e,#ffd200);color:#5a3800;}
+.sc-mst {background:linear-gradient(135deg,#0099f7,#f11712);}
+
+/* ── reach bars ── */
+.rbar{display:flex;align-items:center;gap:.6rem;margin-bottom:.6rem;}
+.rbar-label{width:130px;min-width:130px;font-size:.76rem;text-align:right;}
+.rbar-track{flex:1;background:#eee;border-radius:6px;height:16px;overflow:hidden;}
+.rbar-fill{height:100%;border-radius:6px;transition:width .7s ease;}
+.rbar-val{width:100px;font-size:.76rem;font-weight:600;}
+
+/* ── download ── */
+.btn-dl{background:var(--pass);color:#fff;border:none;border-radius:8px;
+  padding:.48rem 1.2rem;font-size:.82rem;font-weight:600;
+  display:inline-flex;align-items:center;gap:.4rem;}
+.btn-dl:hover{background:#157347;color:#fff;}
+
+/* ── error ── */
+.err-box{background:#fff0f0;border:1px solid #f5b7b1;border-radius:10px;
+  padding:.8rem;font-size:.76rem;color:#922b21;white-space:pre-wrap;max-height:260px;overflow:auto;}
+
+/* ══════════════════════════════
+   MAP
+══════════════════════════════ */
+.map-outer{position:relative;border-radius:var(--r);overflow:hidden;
+  border:1px solid var(--border);box-shadow:var(--sh);}
+#reach-map{height:700px;width:100%;}
+
+/* filter panel — left */
+.map-fp{position:absolute;top:10px;left:10px;z-index:1000;
+  background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);
+  padding:.85rem 1rem;width:230px;max-height:calc(100% - 20px);overflow-y:auto;}
+.map-fp h6{font-size:.74rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.4px;color:var(--muted);margin-bottom:.65rem;}
+.map-fp label{font-size:.72rem;font-weight:500;color:var(--text);
+  margin-bottom:.18rem;display:block;}
+.map-fp select,.map-fp input{
+  width:100%;font-size:.75rem;border-radius:6px;
+  border:1px solid var(--border);padding:.28rem .5rem;margin-bottom:.55rem;outline:none;}
+.map-fp select:focus,.map-fp input:focus{border-color:var(--brand);}
+.fp-sep{border:none;border-top:1px solid var(--border);margin:.5rem 0;}
+
+/* layer toggle buttons */
+.layer-btns{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.55rem;}
+.btn-layer{font-size:.72rem;border:1px solid var(--border);border-radius:6px;
+  padding:.3rem .6rem;background:#fff;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:.4rem;transition:all .2s;}
+.btn-layer.active{border-color:var(--brand);background:#eef4ff;color:var(--brand);}
+.btn-layer .lc{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+/* stats overlay — right */
+.map-so{position:absolute;top:10px;right:10px;z-index:1000;
+  background:rgba(13,27,42,.87);color:#fff;border-radius:10px;
+  padding:.7rem .95rem;font-size:.72rem;min-width:160px;
+  box-shadow:0 4px 18px rgba(0,0,0,.25);}
+.ms-row{display:flex;justify-content:space-between;gap:1rem;margin-bottom:.28rem;}
+.ms-val{font-weight:700;color:#7dd3fc;}
+
+/* legend — bottom-right */
+.map-leg{position:absolute;bottom:32px;right:10px;z-index:1000;
+  background:#fff;border-radius:10px;padding:.75rem .9rem;
+  box-shadow:0 4px 18px rgba(0,0,0,.18);font-size:.71rem;min-width:185px;}
+.map-leg h6{font-size:.72rem;font-weight:700;margin-bottom:.5rem;
+  text-transform:uppercase;letter-spacing:.4px;color:var(--muted);}
+.leg-row{display:flex;align-items:center;gap:.45rem;margin-bottom:.33rem;}
+.leg-swatch{width:14px;height:14px;border-radius:3px;flex-shrink:0;
+  border:1px solid rgba(0,0,0,.12);}
+.leg-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;}
+
+/* btn load map */
+.btn-lm{background:linear-gradient(135deg,var(--brand),#0052d4);
+  color:#fff;border:none;border-radius:9px;padding:.6rem 1.5rem;
+  font-size:.86rem;font-weight:600;display:inline-flex;align-items:center;gap:.45rem;
+  box-shadow:0 4px 14px rgba(13,110,253,.35);}
+.btn-lm:hover{transform:translateY(-1px);color:#fff;}
+
+/* ══════════════════════════════
+   COVERAGE SUMMARY TAB
+══════════════════════════════ */
+.level-tabs .nav-link{font-size:.83rem;font-weight:600;color:var(--muted);
+  border:1px solid transparent;border-radius:8px;padding:.4rem 1rem;}
+.level-tabs .nav-link.active{color:var(--brand);border-color:var(--brand);
+  background:#eef4ff;}
+
+/* category badge */
+.cat-badge{display:inline-block;font-size:.7rem;font-weight:700;
+  border-radius:5px;padding:.1rem .5rem;color:#fff;}
+.cat-full{background:var(--fully);}
+.cat-part{background:var(--partial);}
+.cat-poor{background:var(--poorly);}
+.cat-nv  {background:var(--notvis);}
+
+/* summary table */
+.sum-tbl-wrap{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border);}
+table.sum-tbl{width:100%;border-collapse:collapse;font-size:.77rem;}
+table.sum-tbl thead th{background:#1a3a5c;color:#fff;padding:.55rem .8rem;
+  position:sticky;top:0;z-index:1;white-space:nowrap;cursor:pointer;user-select:none;}
+table.sum-tbl thead th:hover{background:#24527a;}
+table.sum-tbl tbody tr:nth-child(even){background:#f8fafc;}
+table.sum-tbl tbody tr:hover{background:#eef4ff;}
+table.sum-tbl tbody td{padding:.45rem .8rem;border-bottom:1px solid #f0f0f0;white-space:nowrap;}
+.cov-bar-cell .cb{height:7px;background:#e9ecef;border-radius:4px;margin-top:3px;overflow:hidden;min-width:80px;}
+.cov-bar-cell .cb-fill{height:100%;border-radius:4px;}
+
+/* summary filter bar */
+.sum-fbar{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem;}
+.sum-fbar select,.sum-fbar input[type=search]{
+  font-size:.8rem;border-radius:7px;border:1px solid var(--border);
+  padding:.35rem .65rem;outline:none;}
+.sum-fbar select:focus,.sum-fbar input:focus{border-color:var(--brand);}
+.sum-fbar label{font-size:.78rem;color:var(--muted);}
+
+/* toast */
+#tc{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo"><i class="bi bi-activity"></i></div>
+  <div>
+    <h1>Reach Coverage Analysis <span style="opacity:.6;font-size:.85em;">v2</span></h1>
+    <p>FIPV OBR Campaign — Settlement Reach, Coverage Categories &amp; Admin Boundaries</p>
+  </div>
+  <div class="pill"><i class="bi bi-shield-check me-1"></i>eHA FIPV / NIPDs &nbsp;·&nbsp; Port 5001</div>
+</div>
+
+<!-- TABS -->
+<ul class="nav main-tabs" id="mainTab">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-setup"><i class="bi bi-upload me-1"></i>Setup &amp; Run</a></li>
+  <li class="nav-item"><a class="nav-link" id="tab-results-link" data-bs-toggle="tab" href="#tab-results"><i class="bi bi-bar-chart me-1"></i>Results</a></li>
+  <li class="nav-item"><a class="nav-link" id="tab-map-link" data-bs-toggle="tab" href="#tab-map"><i class="bi bi-map me-1"></i>Reach Map</a></li>
+  <li class="nav-item"><a class="nav-link" id="tab-summary-link" data-bs-toggle="tab" href="#tab-summary"><i class="bi bi-grid-3x3-gap me-1"></i>Coverage Summary</a></li>
+</ul>
+
+<div class="tab-content">
+
+<!-- ═══════════════════════════ SETUP & RUN ═══════════════════════════ -->
+<div class="tab-pane fade show active" id="tab-setup">
+<div class="wrap">
+
+  <div class="card">
+    <div class="card-header"><span class="sbadge">1</span> Upload Input Files
+      <span class="ms-auto text-muted" style="font-size:.7rem;font-weight:400;">All 6 required · eTally = CSV or Excel</span>
+    </div>
+    <div class="card-body p-4">
+      <div class="upload-grid">
+        <div>
+          <div class="dz" id="dz-base"><input type="file" id="f-base" accept=".csv"/>
+            <div class="dz-ic text-success"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+            <div class="dz-type" style="background:#d1e7dd;color:#0a3622;">CSV</div>
+            <div class="dz-title">Baseline Settlements</div>
+            <div class="dz-hint">name, ward, lga, state, lat, lon</div>
+            <div class="dz-ok" id="ok-base"></div>
+          </div><div class="col-st" id="st-base"></div>
+        </div>
+        <div>
+          <div class="dz" id="dz-vor"><input type="file" id="f-vor" accept=".sqlite,.db"/>
+            <div class="dz-ic text-primary"><i class="bi bi-hexagon"></i></div>
+            <div class="dz-type" style="background:#cfe2ff;color:#084298;">SQLite</div>
+            <div class="dz-title">Voronoi Settlements</div>
+            <div class="dz-hint">settlement polygon boundaries</div>
+            <div class="dz-ok" id="ok-vor"></div>
+          </div>
+        </div>
+        <div>
+          <div class="dz" id="dz-grid"><input type="file" id="f-grid" accept=".sqlite,.db"/>
+            <div class="dz-ic" style="color:#6610f2;"><i class="bi bi-grid-3x3"></i></div>
+            <div class="dz-type" style="background:#e0d5f7;color:#3d0080;">SQLite</div>
+            <div class="dz-title">Grid Cells</div>
+            <div class="dz-hint">gridded coverage polygons</div>
+            <div class="dz-ok" id="ok-grid"></div>
+          </div>
+        </div>
+        <div>
+          <div class="dz" id="dz-et"><input type="file" id="f-et" accept=".csv,.xlsx,.xls"/>
+            <div class="dz-ic" style="color:#fd7e14;"><i class="bi bi-file-earmark-excel"></i></div>
+            <div class="dz-type" style="background:#ffe5cc;color:#7a3700;">CSV / Excel</div>
+            <div class="dz-title">eTally Data</div>
+            <div class="dz-hint">vaccination tally records</div>
+            <div class="dz-ok" id="ok-et"></div>
+          </div><div class="col-st" id="st-et"></div>
+        </div>
+        <div>
+          <div class="dz" id="dz-mst"><input type="file" id="f-mst" accept=".csv"/>
+            <div class="dz-ic" style="color:#0099f7;"><i class="bi bi-file-earmark-text"></i></div>
+            <div class="dz-type" style="background:#cff4fc;color:#055160;">CSV</div>
+            <div class="dz-title">MST Data</div>
+            <div class="dz-hint">monitor supervision records</div>
+            <div class="dz-ok" id="ok-mst"></div>
+          </div><div class="col-st" id="st-mst"></div>
+        </div>
+        <div>
+          <div class="dz" id="dz-tracks"><input type="file" id="f-tracks" accept=".csv" multiple webkitdirectory/>
+            <div class="dz-ic text-success"><i class="bi bi-folder2-open"></i></div>
+            <div class="dz-type" style="background:#d1e7dd;color:#0a3622;">Folder</div>
+            <div class="dz-title">GTS Track Files</div>
+            <div class="dz-hint">select the Tracks folder</div>
+            <div class="dz-ok" id="ok-tracks"></div>
+          </div><div class="col-st" id="st-tracks"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OPTIONAL: Admin Boundary Files ══════════════════════════════ -->
+  <div class="card">
+    <div class="card-header">
+      <span class="sbadge" style="background:#6610f2;">★</span>
+      Admin Boundary Files
+      <span class="ms-2 badge" style="background:#d1e7dd;color:#0a3622;font-size:.68rem;font-weight:600;">Optional</span>
+      <span class="ms-auto text-muted" style="font-size:.69rem;font-weight:400;">
+        Upload pre-built boundary SQLite files to skip the slow Voronoi dissolve step
+      </span>
+    </div>
+    <div class="card-body p-4">
+      <div class="row g-4">
+
+        <!-- State boundary -->
+        <div class="col-md-4">
+          <p class="mb-2" style="font-size:.82rem;font-weight:600;">
+            <i class="bi bi-flag" style="color:#1e40af;"></i> State Boundaries
+          </p>
+          <div class="dz" id="dz-sb"><input type="file" id="f-sb" accept=".sqlite,.db"/>
+            <div class="dz-ic" style="color:#1e40af;"><i class="bi bi-hexagon-fill"></i></div>
+            <div class="dz-type" style="background:#dbeafe;color:#1e3a8a;">SQLite</div>
+            <div class="dz-title">State Polygons</div>
+            <div class="dz-hint">state-level boundary shapefile</div>
+            <div class="dz-ok" id="ok-sb"></div>
+          </div>
+          <div class="col-st" id="st-sb"></div>
+          <div class="mt-2">
+            <div class="cf"><label>State name column</label>
+              <select id="sb_state_col" disabled><option value="">— upload file first —</option></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- LGA boundary -->
+        <div class="col-md-4">
+          <p class="mb-2" style="font-size:.82rem;font-weight:600;">
+            <i class="bi bi-geo" style="color:#0891b2;"></i> LGA Boundaries
+          </p>
+          <div class="dz" id="dz-lb"><input type="file" id="f-lb" accept=".sqlite,.db"/>
+            <div class="dz-ic" style="color:#0891b2;"><i class="bi bi-hexagon-fill"></i></div>
+            <div class="dz-type" style="background:#cffafe;color:#164e63;">SQLite</div>
+            <div class="dz-title">LGA Polygons</div>
+            <div class="dz-hint">LGA-level boundary shapefile</div>
+            <div class="dz-ok" id="ok-lb"></div>
+          </div>
+          <div class="col-st" id="st-lb"></div>
+          <div class="mt-2 cc-grid g3" style="grid-template-columns:repeat(2,1fr);">
+            <div class="cf"><label>State column</label>
+              <select id="lb_state_col" disabled><option value="">— upload —</option></select>
+            </div>
+            <div class="cf"><label>LGA column</label>
+              <select id="lb_lga_col" disabled><option value="">— upload —</option></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ward boundary -->
+        <div class="col-md-4">
+          <p class="mb-2" style="font-size:.82rem;font-weight:600;">
+            <i class="bi bi-pin-map" style="color:#7c3aed;"></i> Ward Boundaries
+          </p>
+          <div class="dz" id="dz-wb"><input type="file" id="f-wb" accept=".sqlite,.db"/>
+            <div class="dz-ic" style="color:#7c3aed;"><i class="bi bi-hexagon-fill"></i></div>
+            <div class="dz-type" style="background:#ede9fe;color:#4c1d95;">SQLite</div>
+            <div class="dz-title">Ward Polygons</div>
+            <div class="dz-hint">ward-level boundary shapefile</div>
+            <div class="dz-ok" id="ok-wb"></div>
+          </div>
+          <div class="col-st" id="st-wb"></div>
+          <div class="mt-2 cc-grid g3" style="grid-template-columns:repeat(3,1fr);">
+            <div class="cf"><label>State col</label>
+              <select id="wb_state_col" disabled><option value="">— upload —</option></select>
+            </div>
+            <div class="cf"><label>LGA col</label>
+              <select id="wb_lga_col" disabled><option value="">— upload —</option></select>
+            </div>
+            <div class="cf"><label>Ward col</label>
+              <select id="wb_ward_col" disabled><option value="">— upload —</option></select>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <p class="mt-3 mb-0 text-muted" style="font-size:.75rem;">
+        <i class="bi bi-lightbulb me-1 text-warning"></i>
+        If you leave any of these blank, boundaries for that level will be generated by dissolving
+        the Voronoi polygons (slower, adds ~2–5 min). Uploading all three skips dissolve entirely.
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="sbadge">2</span> Column Mapping
+      <span class="ms-auto text-muted" style="font-size:.7rem;font-weight:400;">Auto-populated from uploaded files</span>
+    </div>
+    <div class="card-body p-4">
+      <div class="mb-4">
+        <div class="cc-title"><i class="bi bi-file-earmark-spreadsheet text-success"></i>Baseline CSV</div>
+        <div class="cc-grid g6">
+          <div class="cf"><label>State</label><select id="b_state" disabled><option>upload CSV</option></select></div>
+          <div class="cf"><label>LGA</label><select id="b_lga" disabled><option>upload CSV</option></select></div>
+          <div class="cf"><label>Ward</label><select id="b_ward" disabled><option>upload CSV</option></select></div>
+          <div class="cf"><label>Settlement</label><select id="b_settlement" disabled><option>upload CSV</option></select></div>
+          <div class="cf"><label>Latitude</label><select id="b_lat" disabled><option>upload CSV</option></select></div>
+          <div class="cf"><label>Longitude</label><select id="b_lon" disabled><option>upload CSV</option></select></div>
+        </div>
+      </div>
+      <div class="mb-4">
+        <div class="cc-title"><i class="bi bi-file-earmark-excel" style="color:#fd7e14;"></i>eTally</div>
+        <div class="cc-grid g6">
+          <div class="cf"><label>State</label><select id="e_state" disabled><option>upload eTally</option></select></div>
+          <div class="cf"><label>LGA</label><select id="e_lga" disabled><option>upload eTally</option></select></div>
+          <div class="cf"><label>Ward</label><select id="e_ward" disabled><option>upload eTally</option></select></div>
+          <div class="cf"><label>Settlement</label><select id="e_settlement" disabled><option>upload eTally</option></select></div>
+          <div class="cf"><label>Latitude</label><select id="e_lat" disabled><option>upload eTally</option></select></div>
+          <div class="cf"><label>Longitude</label><select id="e_lon" disabled><option>upload eTally</option></select></div>
+        </div>
+      </div>
+      <div class="mb-4">
+        <div class="cc-title"><i class="bi bi-file-earmark-text" style="color:#0099f7;"></i>MST CSV</div>
+        <div class="cc-grid g6">
+          <div class="cf"><label>State</label><select id="m_state" disabled><option>upload MST</option></select></div>
+          <div class="cf"><label>LGA</label><select id="m_lga" disabled><option>upload MST</option></select></div>
+          <div class="cf"><label>Ward</label><select id="m_ward" disabled><option>upload MST</option></select></div>
+          <div class="cf"><label>Settlement</label><select id="m_settlement" disabled><option>upload MST</option></select></div>
+          <div class="cf"><label>Latitude</label><select id="m_lat" disabled><option>upload MST</option></select></div>
+          <div class="cf"><label>Longitude</label><select id="m_lon" disabled><option>upload MST</option></select></div>
+        </div>
+      </div>
+      <div>
+        <div class="cc-title"><i class="bi bi-geo-alt text-success"></i>GTS Track columns</div>
+        <div class="cc-grid g3">
+          <div class="cf"><label>Latitude</label><select id="gts_lat" disabled><option>upload tracks</option></select></div>
+          <div class="cf"><label>Longitude</label><select id="gts_lon" disabled><option>upload tracks</option></select></div>
+          <div class="cf"><label>Speed <small class="text-muted">(optional)</small></label><select id="gts_speed" disabled><option>upload tracks</option></select></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="sbadge">3</span> Analysis Settings</div>
+    <div class="card-body p-4">
+      <div class="row g-3">
+        <div class="col-6 col-md-3"><div class="sf"><label><i class="bi bi-globe me-1"></i>Metric CRS</label><input id="crs_metric" value="EPSG:32631"/></div></div>
+        <div class="col-6 col-md-3"><div class="sf"><label><i class="bi bi-speedometer me-1"></i>Max GTS Speed (km/h)</label><input id="speed_max" type="number" value="1" min="0" step="0.5"/></div></div>
+        <div class="col-6 col-md-3"><div class="sf"><label><i class="bi bi-arrows-expand me-1"></i>Geo-match Buffer (m)</label><input id="buffer_m" type="number" value="50" min="10" step="10"/></div></div>
+        <div class="col-6 col-md-3"><div class="sf"><label><i class="bi bi-search me-1"></i>Fuzzy Cutoff (%)</label><input id="fuzzy_cutoff" type="number" value="98" min="80" max="100"/></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="sbadge">4</span> Run Analysis</div>
+    <div class="card-body p-4 d-flex align-items-center gap-4 flex-wrap">
+      <button class="btn-run" id="run-btn" disabled onclick="startRun()">
+        <i class="bi bi-play-circle-fill me-2"></i>Run Reach Coverage Analysis
+      </button>
+      <p class="mb-0 text-muted" style="font-size:.78rem;">
+        Upload all 6 files &amp; map columns first.<br/>
+        <strong>10–20 min</strong> for 225k+ settlements.
+        Boundary generation adds ~2 min.
+      </p>
+    </div>
+    <div id="err-wrap" class="px-4 pb-4" style="display:none;">
+      <div class="err-box" id="err-box"></div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-section" class="card">
+    <div class="card-header">
+      <i class="bi bi-activity text-primary me-2"></i>
+      <span id="prog-title">Running Analysis…</span>
+      <span id="elapsed-badge" class="ms-auto badge bg-secondary" style="font-size:.68rem;"></span>
+    </div>
+    <div class="card-body p-4">
+      <div class="step-track">
+        <div class="st-item" data-n="1"><div class="st-icon"><i class="bi bi-database"></i></div><div class="st-label">Baseline</div></div>
+        <div class="st-item" data-n="2"><div class="st-icon"><i class="bi bi-hexagon"></i></div><div class="st-label">Spatial<br/>Data</div></div>
+        <div class="st-item" data-n="3"><div class="st-icon"><i class="bi bi-diagram-3"></i></div><div class="st-label">Spatial<br/>Joins</div></div>
+        <div class="st-item" data-n="4"><div class="st-icon"><i class="bi bi-geo-alt"></i></div><div class="st-label">GTS<br/>Tracks</div></div>
+        <div class="st-item" data-n="5"><div class="st-icon"><i class="bi bi-file-earmark-excel"></i></div><div class="st-label">eTally<br/>&amp; MST</div></div>
+        <div class="st-item" data-n="6"><div class="st-icon"><i class="bi bi-bar-chart"></i></div><div class="st-label">Stats</div></div>
+        <div class="st-item" data-n="7"><div class="st-icon"><i class="bi bi-flag"></i></div><div class="st-label">Reach<br/>Flags</div></div>
+        <div class="st-item" data-n="8"><div class="st-icon"><i class="bi bi-search"></i></div><div class="st-label">Fuzzy<br/>Match</div></div>
+        <div class="st-item" data-n="9"><div class="st-icon"><i class="bi bi-save"></i></div><div class="st-label">Save<br/>Data</div></div>
+        <div class="st-item" data-n="10"><div class="st-icon"><i class="bi bi-map"></i></div><div class="st-label">Admin<br/>Bounds</div></div>
+      </div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="prog-bar" style="width:0%;"></div></div>
+      <p id="prog-msg" class="text-muted mb-3" style="font-size:.78rem;"></p>
+      <div class="log-console" id="log-console"></div>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+</div><!-- /tab-setup -->
+
+
+<!-- ═══════════════════════════ RESULTS ═══════════════════════════ -->
+<div class="tab-pane fade" id="tab-results">
+<div class="wrap">
+  <div id="results-section">
+    <!-- Row 1: totals -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-tot h-100"><i class="bi bi-grid si"></i><div><div class="sv" id="r-total">—</div><div class="sl">Total</div></div></div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-full h-100"><i class="bi bi-check-circle si"></i><div><div class="sv" id="r-full">—</div><div class="sl">Fully Covered</div></div></div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-part h-100"><i class="bi bi-slash-circle si"></i><div><div class="sv" id="r-part">—</div><div class="sl">Partially Covered</div></div></div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-poor h-100"><i class="bi bi-exclamation-circle si"></i><div><div class="sv" id="r-poor">—</div><div class="sl">Poorly Covered</div></div></div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-nv h-100"><i class="bi bi-x-circle si"></i><div><div class="sv" id="r-notvis">—</div><div class="sl">Not Visited</div></div></div></div>
+      <div class="col-6 col-md-4 col-lg-2"><div class="stat-card sc-vis h-100"><i class="bi bi-activity si"></i><div><div class="sv" id="r-vis-pct">—</div><div class="sl">Visit Rate (all sources)</div></div></div></div>
+    </div>
+    <!-- Row 2: source reach -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-4"><div class="stat-card sc-gts h-100"><i class="bi bi-geo-alt-fill si"></i><div><div class="sv" id="r-gts">—</div><div class="sl">GTS Reached</div></div></div></div>
+      <div class="col-6 col-md-4"><div class="stat-card sc-et h-100"><i class="bi bi-file-earmark-excel si"></i><div><div class="sv" id="r-et">—</div><div class="sl">eTally Reached</div></div></div></div>
+      <div class="col-6 col-md-4"><div class="stat-card sc-mst h-100"><i class="bi bi-clipboard2-check si"></i><div><div class="sv" id="r-mst">—</div><div class="sl">MST Reached</div></div></div></div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-5">
+        <div class="card h-100">
+          <div class="card-header"><i class="bi bi-bar-chart-fill text-primary me-2"></i>Coverage Category Distribution</div>
+          <div class="card-body p-4" id="cat-bars"></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Category Share</div>
+          <div class="card-body d-flex align-items-center justify-content-center p-3">
+            <canvas id="cat-donut" style="max-height:240px;"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-3">
+        <div class="card h-100">
+          <div class="card-header"><i class="bi bi-bar-chart-steps text-info me-2"></i>Reach Sources</div>
+          <div class="card-body p-4" id="reach-bars"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><i class="bi bi-download text-success me-2"></i>Download</div>
+      <div class="card-body p-4 d-flex align-items-center gap-3 flex-wrap">
+        <button class="btn-dl" onclick="doDownload()"><i class="bi bi-file-earmark-arrow-down"></i> Download Full CSV</button>
+        <span class="text-muted" style="font-size:.78rem;">Includes coverage_category, time_spent_min, all flags &amp; reach sources</span>
+      </div>
+    </div>
+  </div>
+  <div id="results-ph" class="text-center text-muted py-5">
+    <i class="bi bi-bar-chart" style="font-size:3rem;opacity:.25;"></i>
+    <p class="mt-2">Run the analysis first.</p>
+  </div>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════ REACH MAP ═══════════════════════════ -->
+<div class="tab-pane fade" id="tab-map">
+<div class="wrap">
+  <div id="map-ph" class="text-center text-muted py-5">
+    <i class="bi bi-map" style="font-size:3rem;opacity:.25;"></i>
+    <p class="mt-2">Run the analysis first, then load the map.</p>
+  </div>
+  <div class="map-wrap" id="map-wrap">
+    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+      <button class="btn-lm" id="load-map-btn" onclick="loadMap()">
+        <i class="bi bi-map-fill"></i> Load Reach Map
+      </button>
+      <div style="font-size:.77rem;color:var(--muted);">
+        <i class="bi bi-info-circle me-1"></i>Max 60,000 points at once — use filters to narrow.
+        <strong>Use Chrome/Edge</strong> for best performance.
+      </div>
+    </div>
+
+    <div class="map-outer">
+      <div id="reach-map"></div>
+
+      <!-- ── Left filter panel ── -->
+      <div class="map-fp">
+        <h6><i class="bi bi-layers me-1"></i>Settlement Layers</h6>
+        <div class="layer-btns">
+          <button class="btn-layer active" id="btn-points-layer" onclick="togglePoints()">
+            <div class="lc" style="background:#0d6efd;border-radius:50%;"></div>Points (clustered)
+          </button>
+          <button class="btn-layer" id="btn-voronoi-layer" onclick="toggleVoronoi()">
+            <div class="lc" style="background:#16a34a;"></div>Voronoi polygons
+          </button>
+          <button class="btn-layer" id="btn-grids-layer" onclick="toggleGrids()">
+            <div class="lc" style="background:#dc2626;"></div>Grid cells (green/red)
+          </button>
+        </div>
+        <div id="grids-note" class="text-warning" style="display:none;font-size:.67rem;margin-bottom:.45rem;">
+          ⚠ Select a Ward or LGA for grid cells
+        </div>
+
+        <hr class="fp-sep"/>
+        <h6><i class="bi bi-map me-1"></i>Admin Boundaries</h6>
+        <div class="layer-btns">
+          <button class="btn-layer" id="btn-state-layer" onclick="toggleBoundary('state')">
+            <div class="lc" style="background:#1e40af;"></div>State boundaries
+          </button>
+          <button class="btn-layer" id="btn-lga-layer" onclick="toggleBoundary('lga')">
+            <div class="lc" style="background:#0891b2;"></div>LGA boundaries
+          </button>
+          <button class="btn-layer" id="btn-ward-layer" onclick="toggleBoundary('ward')">
+            <div class="lc" style="background:#7c3aed;"></div>Ward boundaries
+          </button>
+        </div>
+
+        <hr class="fp-sep"/>
+        <h6><i class="bi bi-funnel me-1"></i>Filters</h6>
+
+        <label>State</label>
+        <select id="f-state" onchange="onStateChange()"><option value="">All States</option></select>
+
+        <label>LGA</label>
+        <select id="f-lga" onchange="onLgaChange()"><option value="">All LGAs</option></select>
+
+        <label>Ward</label>
+        <select id="f-ward"><option value="">All Wards</option></select>
+
+        <label>Visitation Status</label>
+        <select id="f-status">
+          <option value="">All</option>
+          <option value="Visited">Visited</option>
+          <option value="Not Visited">Not Visited</option>
+        </select>
+
+        <label>Coverage Category</label>
+        <select id="f-cat">
+          <option value="">All Categories</option>
+          <option value="Fully Covered">Fully Covered (≥75%)</option>
+          <option value="Partially Covered">Partially Covered (45–74%)</option>
+          <option value="Poorly Covered">Poorly Covered (1–44%)</option>
+          <option value="Not Visited">Not Visited (0%)</option>
+        </select>
+
+        <label>Reached By</label>
+        <select id="f-by">
+          <option value="">Any Source</option>
+          <option value="GTS">GTS</option>
+          <option value="eTally">eTally</option>
+          <option value="MST">MST</option>
+          <option value="None">None</option>
+        </select>
+
+        <button class="btn btn-sm btn-primary w-100 mt-1" onclick="reloadMap()" style="font-size:.75rem;">
+          <i class="bi bi-arrow-clockwise me-1"></i>Apply Filters
+        </button>
+        <div id="map-pt-count" class="mt-2 text-muted" style="font-size:.7rem;text-align:center;"></div>
+      </div>
+
+      <!-- ── Stats overlay ── -->
+      <div class="map-so" id="map-so" style="display:none;">
+        <div class="ms-row"><span>Showing</span><span class="ms-val" id="ms-show">—</span></div>
+        <div class="ms-row"><span>Fully Cov.</span><span class="ms-val" id="ms-full" style="color:#86efac;">—</span></div>
+        <div class="ms-row"><span>Partial</span><span class="ms-val" id="ms-part" style="color:#fde68a;">—</span></div>
+        <div class="ms-row"><span>Poorly Cov.</span><span class="ms-val" id="ms-poor" style="color:#fca5a5;">—</span></div>
+        <div class="ms-row"><span>Not Visited</span><span class="ms-val" id="ms-nv" style="color:#cbd5e1;">—</span></div>
+      </div>
+
+      <!-- ── Legend ── -->
+      <div class="map-leg">
+        <h6><i class="bi bi-circle-fill me-1"></i>Points &amp; Voronoi</h6>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--fully);"></div><span>Fully Covered (≥75%)</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--partial);"></div><span>Partially (45–74%)</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--poorly);"></div><span>Poorly (&lt;45%)</span></div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--notvis);"></div><span>Not Visited (0%)</span></div>
+        <hr style="margin:.4rem 0;"/>
+        <h6><i class="bi bi-grid me-1"></i>Grid Cells</h6>
+        <div class="leg-row"><div class="leg-swatch" style="background:#16a34a;"></div><span>Visited grid (GTS/eTally/MST)</span></div>
+        <div class="leg-row"><div class="leg-swatch" style="background:#dc2626;"></div><span>Not visited grid</span></div>
+        <hr style="margin:.4rem 0;"/>
+        <h6><i class="bi bi-map me-1"></i>Admin Boundaries</h6>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(21,128,61,.35);"></div><span>Fully Covered</span></div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(245,158,11,.35);"></div><span>Partially Covered</span></div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(239,68,68,.35);"></div><span>Poorly Covered</span></div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(148,163,184,.35);"></div><span>Not Visited</span></div>
+      </div>
+    </div><!-- /map-outer -->
+  </div>
+</div>
+</div><!-- /tab-map -->
+
+
+<!-- ═══════════════════════════ COVERAGE SUMMARY ═══════════════════════════ -->
+<div class="tab-pane fade" id="tab-summary">
+<div class="wrap">
+  <div id="summary-ph" class="text-center text-muted py-5">
+    <i class="bi bi-grid-3x3-gap" style="font-size:3rem;opacity:.25;"></i>
+    <p class="mt-2">Run the analysis first.</p>
+  </div>
+  <div class="summary-wrap" id="summary-wrap">
+
+    <!-- Level tabs -->
+    <ul class="nav level-tabs gap-2 mb-4" id="levelTab">
+      <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#lev-state" onclick="loadSummary('state')"><i class="bi bi-flag me-1"></i>State</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#lev-lga" onclick="loadSummary('lga')"><i class="bi bi-geo me-1"></i>LGA</a></li>
+      <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#lev-ward" onclick="loadSummary('ward')"><i class="bi bi-pin-map me-1"></i>Ward</a></li>
+    </ul>
+
+    <!-- Summary category cards (filled per level) -->
+    <div class="row g-3 mb-4" id="sum-cards">
+      <div class="col-6 col-md-3"><div class="stat-card sc-tot h-100"><i class="bi bi-grid si"></i><div><div class="sv" id="sc-total">—</div><div class="sl">Admin Units</div></div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card sc-full h-100"><i class="bi bi-check-circle si"></i><div><div class="sv" id="sc-full">—</div><div class="sl">Fully Covered</div></div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card sc-part h-100"><i class="bi bi-slash-circle si"></i><div><div class="sv" id="sc-part">—</div><div class="sl">Partially Covered</div></div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-card sc-poor h-100"><i class="bi bi-exclamation-circle si"></i><div><div class="sv" id="sc-poor">—</div><div class="sl">Poorly / Not Visited</div></div></div></div>
+    </div>
+
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="lev-state">
+        <div class="card">
+          <div class="card-header"><i class="bi bi-flag text-primary me-2"></i>State-Level Coverage Summary
+            <span class="ms-auto" id="sum-state-count" style="font-size:.75rem;color:var(--muted);"></span>
+          </div>
+          <div class="card-body p-3">
+            <div class="sum-fbar">
+              <input type="search" id="srch-state" placeholder="Search state…" style="width:200px;" oninput="filterTable('state')"/>
+              <label>Sort by:</label>
+              <select id="sort-state" onchange="sortTable('state')">
+                <option value="avg_cov_desc">Coverage % ↓</option>
+                <option value="avg_cov_asc">Coverage % ↑</option>
+                <option value="total_desc">Total ↓</option>
+                <option value="visit_pct_desc">Visit % ↓</option>
+                <option value="total_time_desc">Time ↓</option>
+              </select>
+            </div>
+            <div class="sum-tbl-wrap"><table class="sum-tbl"><thead><tr>
+              <th>State</th><th>Total</th><th>Visited</th><th>Not Visited</th>
+              <th>Visit %</th><th>Avg Cov %</th><th>Category</th>
+              <th>Fully Cov.</th><th>Partially</th><th>Poorly</th><th>Not Visited</th>
+              <th>Time (min)</th><th>Coverage Bar</th>
+            </tr></thead><tbody id="tbody-state"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="lev-lga">
+        <div class="card">
+          <div class="card-header"><i class="bi bi-geo text-info me-2"></i>LGA-Level Coverage Summary
+            <span class="ms-auto" id="sum-lga-count" style="font-size:.75rem;color:var(--muted);"></span>
+          </div>
+          <div class="card-body p-3">
+            <div class="sum-fbar">
+              <label>State:</label>
+              <select id="lga-state-filter" onchange="loadSummaryFiltered('lga')">
+                <option value="">All States</option>
+              </select>
+              <input type="search" id="srch-lga" placeholder="Search LGA…" style="width:180px;" oninput="filterTable('lga')"/>
+              <label>Sort:</label>
+              <select id="sort-lga" onchange="sortTable('lga')">
+                <option value="avg_cov_desc">Coverage % ↓</option>
+                <option value="avg_cov_asc">Coverage % ↑</option>
+                <option value="total_desc">Total ↓</option>
+                <option value="visit_pct_desc">Visit % ↓</option>
+                <option value="total_time_desc">Time ↓</option>
+              </select>
+            </div>
+            <div class="sum-tbl-wrap"><table class="sum-tbl"><thead><tr>
+              <th>State</th><th>LGA</th><th>Total</th><th>Visited</th><th>Not Visited</th>
+              <th>Visit %</th><th>Avg Cov %</th><th>Category</th>
+              <th>Fully</th><th>Partial</th><th>Poorly</th><th>Not Vis.</th>
+              <th>Time (min)</th><th>Coverage Bar</th>
+            </tr></thead><tbody id="tbody-lga"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="lev-ward">
+        <div class="card">
+          <div class="card-header"><i class="bi bi-pin-map text-warning me-2"></i>Ward-Level Coverage Summary
+            <span class="ms-auto" id="sum-ward-count" style="font-size:.75rem;color:var(--muted);"></span>
+          </div>
+          <div class="card-body p-3">
+            <div class="sum-fbar">
+              <label>State:</label>
+              <select id="ward-state-filter" onchange="onWardStateChange()"><option value="">All States</option></select>
+              <label>LGA:</label>
+              <select id="ward-lga-filter" onchange="loadSummaryFiltered('ward')"><option value="">All LGAs</option></select>
+              <input type="search" id="srch-ward" placeholder="Search ward…" style="width:170px;" oninput="filterTable('ward')"/>
+              <label>Sort:</label>
+              <select id="sort-ward" onchange="sortTable('ward')">
+                <option value="avg_cov_desc">Coverage % ↓</option>
+                <option value="avg_cov_asc">Coverage % ↑</option>
+                <option value="total_desc">Total ↓</option>
+                <option value="visit_pct_desc">Visit % ↓</option>
+                <option value="total_time_desc">Time ↓</option>
+              </select>
+            </div>
+            <div class="sum-tbl-wrap"><table class="sum-tbl"><thead><tr>
+              <th>State</th><th>LGA</th><th>Ward</th><th>Total</th><th>Visited</th><th>Not Vis.</th>
+              <th>Visit %</th><th>Avg Cov %</th><th>Category</th>
+              <th>Fully</th><th>Partial</th><th>Poorly</th><th>Not Vis.</th>
+              <th>Time (min)</th><th>Coverage Bar</th>
+            </tr></thead><tbody id="tbody-ward"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /inner tab-content -->
+
+  </div><!-- /summary-wrap -->
+</div><!-- /wrap -->
+</div><!-- /tab-summary -->
+
+</div><!-- /tab-content -->
+<div id="tc"></div>
+
+<!-- SCRIPTS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+<script>
+/* ═══ CONSTANTS ══════════════════════════════════════════ */
+const CAT_COLOR = {
+  "Fully Covered":     "#15803d",
+  "Partially Covered": "#f59e0b",
+  "Poorly Covered":    "#ef4444",
+  "Not Visited":       "#94a3b8",
+};
+const CAT_CLASS = {
+  "Fully Covered":"cat-full","Partially Covered":"cat-part",
+  "Poorly Covered":"cat-poor","Not Visited":"cat-nv"
+};
+const DEFS = {
+  b_state:["state_name","state"],   b_lga:["lga_name","lga"],
+  b_ward:["ward_name","ward"],      b_settlement:["settlement_name","settlement"],
+  b_lat:["latitude","lat"],         b_lon:["longitude","lon","long"],
+  e_state:["state_name","state"],   e_lga:["lga_name","lga"],
+  e_ward:["ward_name","ward"],      e_settlement:["settlement_name","settlement"],
+  e_lat:["latitude","lat"],         e_lon:["longitude","lon"],
+  m_state:["state_name","state"],   m_lga:["lga_name","lga"],
+  m_ward:["ward_name","ward"],      m_settlement:["settlement_name","settlement"],
+  m_lat:["latitude","lat"],         m_lon:["longitude","lon"],
+  gts_lat:["lat","latitude"],       gts_lon:["lon","longitude","long"],
+  gts_speed:["speed","speed_kmh",""],
+};
+const REQ_SELS=["b_state","b_lga","b_ward","b_settlement","b_lat","b_lon",
+                "e_state","e_lga","e_ward","e_settlement","e_lat","e_lon",
+                "m_state","m_lga","m_ward","m_settlement","m_lat","m_lon","gts_lat","gts_lon"];
+
+/* ═══ STATE ══════════════════════════════════════════════ */
+let jobId=null, pollTimer=null, catDonut=null;
+let mapObj=null, clusterLayer=null;
+let boundaryLayers={state:null,lga:null,ward:null};
+let activeBoundary={state:false,lga:false,ward:false};
+let filterTree={};
+let fileReady={base:false,vor:false,grid:false,et:false,mst:false,tracks:false};
+let summaryCache={state:null,lga:null,ward:null};
+let filteredRows={state:[],lga:[],ward:[]};
+
+/* ═══ DROP ZONES ═════════════════════════════════════════ */
+function setupDZ(dzId,inputId,okId,key,onFile){
+  const dz=document.getElementById(dzId),inp=document.getElementById(inputId),ok=document.getElementById(okId);
+  inp.addEventListener("change",()=>{if(inp.files.length)onFile(inp.files,dz,ok,key);});
+  dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("over");});
+  dz.addEventListener("dragleave",()=>dz.classList.remove("over"));
+  dz.addEventListener("drop",e=>{
+    e.preventDefault();dz.classList.remove("over");
+    if(e.dataTransfer.files.length){
+      try{const dt=new DataTransfer();[...e.dataTransfer.files].forEach(f=>dt.items.add(f));inp.files=dt.files;}catch(e){}
+      onFile(e.dataTransfer.files,dz,ok,key);
+    }
+  });
+}
+function markDZ(dz,ok,label){dz.classList.add("done");ok.textContent="✓ "+label;}
+function setSt(id,type,msg){
+  const el=document.getElementById(id);if(!el)return;
+  el.className="col-st "+type;
+  const ic={ld:"bi-arrow-repeat spin",ok:"bi-check-circle-fill",err:"bi-exclamation-triangle-fill"};
+  el.innerHTML=`<i class="bi ${ic[type]} me-1"></i>${msg}`;
+}
+function wireSingle(dzId,inputId,okId,key,peekUrl,colIds){
+  setupDZ(dzId,inputId,okId,key,async(files,dz,ok)=>{
+    markDZ(dz,ok,files[0].name);fileReady[key]=true;
+    if(!peekUrl){checkReady();return;}
+    setSt("st-"+key,"ld","Reading columns…");
+    const fd=new FormData();fd.append("file",files[0]);
+    try{
+      const r=await fetch(peekUrl,{method:"POST",body:fd}),d=await r.json();
+      if(d.error)throw new Error(d.error);
+      colIds.forEach(id=>populateSel(id,d.columns,DEFS[id]||[]));
+      setSt("st-"+key,"ok",`${d.columns.length} columns`);
+    }catch(e){setSt("st-"+key,"err","Error: "+e.message);}
+    checkReady();
+  });
+}
+wireSingle("dz-base","f-base","ok-base","base","/peek/csv",
+  ["b_state","b_lga","b_ward","b_settlement","b_lat","b_lon"]);
+wireSingle("dz-vor", "f-vor", "ok-vor", "vor",  null,[]);
+wireSingle("dz-grid","f-grid","ok-grid","grid", null,[]);
+wireSingle("dz-et",  "f-et",  "ok-et",  "et",  "/peek/etally",
+  ["e_state","e_lga","e_ward","e_settlement","e_lat","e_lon"]);
+wireSingle("dz-mst", "f-mst", "ok-mst", "mst", "/peek/csv",
+  ["m_state","m_lga","m_ward","m_settlement","m_lat","m_lon"]);
+
+// ── Optional admin boundary files ────────────────────────────────
+const BNDDEF = {
+  sb_state_col: ["statename","state_name","state"],
+  lb_state_col: ["statename","state_name","state"],
+  lb_lga_col:   ["lganame","lga_name","lga"],
+  wb_state_col: ["statename","state_name","state"],
+  wb_lga_col:   ["lganame","lga_name","lga"],
+  wb_ward_col:  ["wardname","ward_name","ward"],
+};
+function wireBoundaryDZ(dzId, inputId, okId, stId, colIds){
+  setupDZ(dzId, inputId, okId, "opt", async(files, dz, ok)=>{
+    markDZ(dz, ok, files[0].name);
+    setSt(stId, "ld", "Reading columns…");
+    const fd=new FormData(); fd.append("file", files[0]);
+    try{
+      const r=await fetch("/peek/sqlite",{method:"POST",body:fd}), d=await r.json();
+      if(d.error) throw new Error(d.error);
+      colIds.forEach(id => populateSel(id, d.columns, BNDDEF[id]||[]));
+      setSt(stId, "ok", `${d.columns.length} columns · layer: ${d.layer}`);
+    }catch(e){ setSt(stId, "err", "Error: "+e.message); }
+    // Boundary files are optional — don't block the run button
+  });
+}
+wireBoundaryDZ("dz-sb","f-sb","ok-sb","st-sb",["sb_state_col"]);
+wireBoundaryDZ("dz-lb","f-lb","ok-lb","st-lb",["lb_state_col","lb_lga_col"]);
+wireBoundaryDZ("dz-wb","f-wb","ok-wb","st-wb",["wb_state_col","wb_lga_col","wb_ward_col"]);
+setupDZ("dz-tracks","f-tracks","ok-tracks","tracks",async(files,dz,ok)=>{
+  const csvs=[...files].filter(f=>f.name.endsWith(".csv"));
+  markDZ(dz,ok,`${csvs.length} track files`);fileReady["tracks"]=csvs.length>0;
+  if(!csvs.length){setSt("st-tracks","err","No CSVs");checkReady();return;}
+  setSt("st-tracks","ld","Reading track columns…");
+  const fd=new FormData();fd.append("file",csvs[0]);
+  try{
+    const r=await fetch("/peek/track_sample",{method:"POST",body:fd}),d=await r.json();
+    if(d.error)throw new Error(d.error);
+    ["gts_lat","gts_lon","gts_speed"].forEach(id=>populateSel(id,d.columns,DEFS[id]||[],id==="gts_speed"));
+    setSt("st-tracks","ok",`${csvs.length} files`);
+  }catch(e){setSt("st-tracks","err","Error: "+e.message);}
+  checkReady();
+});
+
+function populateSel(id,cols,defs=[],allowBlank=false){
+  const sel=document.getElementById(id);
+  sel.innerHTML="";
+  if(allowBlank){const o=document.createElement("option");o.value="";o.textContent="— none —";sel.appendChild(o);}
+  cols.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;sel.appendChild(o);});
+  sel.disabled=false;
+  const match=defs.find(kw=>kw&&cols.some(c=>c.toLowerCase()===kw.toLowerCase()));
+  if(match){const ex=cols.find(c=>c.toLowerCase()===match.toLowerCase());if(ex)sel.value=ex;}
+  sel.addEventListener("change",checkReady);
+}
+function checkReady(){
+  const f=Object.values(fileReady).every(Boolean);
+  const s=REQ_SELS.every(id=>{const el=document.getElementById(id);return el&&el.value&&!el.disabled;});
+  document.getElementById("run-btn").disabled=!(f&&s);
+}
+
+/* ═══ RUN ════════════════════════════════════════════════ */
+async function startRun(){
+  hideErr();
+  const fd=new FormData();
+  fd.append("baseline_file", document.getElementById("f-base").files[0]);
+  fd.append("voronoi_file",  document.getElementById("f-vor").files[0]);
+  fd.append("grid_file",     document.getElementById("f-grid").files[0]);
+  fd.append("etally_file",   document.getElementById("f-et").files[0]);
+  fd.append("mst_file",      document.getElementById("f-mst").files[0]);
+  [...document.getElementById("f-tracks").files]
+    .filter(f=>f.name.endsWith(".csv")).forEach(f=>fd.append("track_files",f));
+
+  // Optional admin boundary files
+  const sbFiles=document.getElementById("f-sb").files;
+  const lbFiles=document.getElementById("f-lb").files;
+  const wbFiles=document.getElementById("f-wb").files;
+  if(sbFiles.length) fd.append("state_boundary_file", sbFiles[0]);
+  if(lbFiles.length) fd.append("lga_boundary_file",   lbFiles[0]);
+  if(wbFiles.length) fd.append("ward_boundary_file",  wbFiles[0]);
+
+  // All column mapping fields (main + boundary)
+  ["b_state","b_lga","b_ward","b_settlement","b_lat","b_lon",
+   "e_state","e_lga","e_ward","e_settlement","e_lat","e_lon",
+   "m_state","m_lga","m_ward","m_settlement","m_lat","m_lon",
+   "gts_lat","gts_lon","gts_speed",
+   "sb_state_col",
+   "lb_state_col","lb_lga_col",
+   "wb_state_col","wb_lga_col","wb_ward_col",
+  ].forEach(id=>{
+    const el=document.getElementById(id);
+    fd.append(id, el?el.value||"":"");
+  });
+  ["crs_metric","speed_max","buffer_m","fuzzy_cutoff"].forEach(id=>fd.append(id,document.getElementById(id).value));
+  try{
+    const r=await fetch("/run",{method:"POST",body:fd}),d=await r.json();
+    if(!r.ok||d.error){showErr(d.error||"Start failed");return;}
+    jobId=d.job_id;
+    document.getElementById("progress-section").style.display="block";
+    document.getElementById("progress-section").scrollIntoView({behavior:"smooth"});
+    pollTimer=setInterval(pollStatus,2500);
+  }catch(e){showErr("Network error — is Flask running on 5001?\n"+e.message);}
+}
+
+/* ═══ POLLING ════════════════════════════════════════════ */
+async function pollStatus(){
+  if(!jobId)return;
+  try{
+    const r=await fetch(`/status/${jobId}`),d=await r.json();
+    updateProgress(d);
+    if(d.status==="done"){
+      clearInterval(pollTimer);
+      document.getElementById("prog-title").textContent="Analysis Complete ✓";
+      renderResults(d.result);
+      enableTabs();
+      toast("Analysis complete — check Results, Map and Coverage Summary tabs.","success");
+    }
+    if(d.status==="error"){clearInterval(pollTimer);showErr(d.error||"Unknown error");}
+  }catch(e){}
+}
+function updateProgress(d){
+  document.getElementById("prog-bar").style.width=d.pct+"%";
+  document.getElementById("prog-msg").textContent=d.step;
+  const m=Math.floor(d.elapsed/60),s=d.elapsed%60;
+  document.getElementById("elapsed-badge").textContent=
+    `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+  document.querySelectorAll(".st-item").forEach(el=>{
+    const n=+el.dataset.n;
+    el.classList.remove("active","done","err");
+    if(n<d.step_num)el.classList.add("done");
+    else if(n===d.step_num)el.classList.add("active");
+  });
+  const con=document.getElementById("log-console");
+  if(d.log?.length){con.textContent=d.log.join("\n");con.scrollTop=con.scrollHeight;}
+}
+function enableTabs(){
+  document.getElementById("map-ph").style.display="none";
+  document.getElementById("map-wrap").style.display="block";
+  document.getElementById("summary-ph").style.display="none";
+  document.getElementById("summary-wrap").style.display="block";
+  loadFilterTree();
+  loadSummary("state");
+}
+
+/* ═══ RESULTS ════════════════════════════════════════════ */
+function renderResults(r){
+  document.getElementById("results-ph").style.display="none";
+  document.getElementById("results-section").style.display="block";
+  document.getElementById("r-total").textContent = r.total.toLocaleString();
+  document.getElementById("r-full").textContent  = r.fully_covered.toLocaleString();
+  document.getElementById("r-part").textContent  = r.partially_covered.toLocaleString();
+  document.getElementById("r-poor").textContent  = r.poorly_covered.toLocaleString();
+  document.getElementById("r-notvis").textContent= r.not_visited_cat.toLocaleString();
+  document.getElementById("r-vis-pct").textContent= r.visit_pct+"%";
+  document.getElementById("r-gts").textContent   = r.gts_reached.toLocaleString();
+  document.getElementById("r-et").textContent    = r.etally_reached.toLocaleString();
+  document.getElementById("r-mst").textContent   = r.mst_reached.toLocaleString();
+
+  // Category bars
+  const cats=[
+    {label:"Fully Covered (≥75%)",   val:r.fully_covered,    color:"#15803d"},
+    {label:"Partially (45–74%)",     val:r.partially_covered,color:"#f59e0b"},
+    {label:"Poorly (<45%)",          val:r.poorly_covered,   color:"#ef4444"},
+    {label:"Not Visited (0%)",       val:r.not_visited_cat,  color:"#94a3b8"},
+  ];
+  document.getElementById("cat-bars").innerHTML=cats.map(b=>{
+    const pct=(b.val/r.total*100);
+    return `<div class="rbar">
+      <div class="rbar-label">${b.label}</div>
+      <div class="rbar-track"><div class="rbar-fill" style="width:${pct.toFixed(1)}%;background:${b.color};"></div></div>
+      <div class="rbar-val">${b.val.toLocaleString()} <span class="text-muted">(${pct.toFixed(1)}%)</span></div>
+    </div>`;
+  }).join("");
+
+  // Category donut
+  const ctx=document.getElementById("cat-donut").getContext("2d");
+  if(catDonut)catDonut.destroy();
+  catDonut=new Chart(ctx,{type:"doughnut",
+    data:{labels:["Fully Covered","Partially Covered","Poorly Covered","Not Visited"],
+          datasets:[{data:[r.fully_covered,r.partially_covered,r.poorly_covered,r.not_visited_cat],
+            backgroundColor:["#15803d","#f59e0b","#ef4444","#94a3b8"],
+            borderWidth:3,borderColor:"#fff",hoverOffset:8}]},
+    options:{cutout:"62%",plugins:{
+      legend:{position:"bottom",labels:{font:{size:11},boxWidth:12}},
+      tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw.toLocaleString()} (${(c.raw/r.total*100).toFixed(1)}%)`}}
+    }}
+  });
+
+  // Reach bars
+  const reaches=[
+    {label:"GTS Tracks",  val:r.gts_reached,    fill:"linear-gradient(90deg,#7b2ff7,#c44dff)"},
+    {label:"eTally (geo)",val:r.etally_reached,  fill:"linear-gradient(90deg,#f7971e,#ffd200)"},
+    {label:"MST (geo)",   val:r.mst_reached,     fill:"linear-gradient(90deg,#0099f7,#f11712)"},
+    {label:"eTally (name)",val:r.etally_name,    fill:"linear-gradient(90deg,#f59e0b,#d97706)"},
+    {label:"MST (name)",  val:r.mst_name,        fill:"linear-gradient(90deg,#38bdf8,#0369a1)"},
+  ];
+  document.getElementById("reach-bars").innerHTML=reaches.map(b=>{
+    const pct=(b.val/r.total*100);
+    return `<div class="rbar">
+      <div class="rbar-label" style="width:110px;min-width:110px;">${b.label}</div>
+      <div class="rbar-track"><div class="rbar-fill" style="width:${pct.toFixed(1)}%;background:${b.fill};"></div></div>
+      <div class="rbar-val">${b.val.toLocaleString()}</div>
+    </div>`;
+  }).join("");
+}
+
+/* ═══ MAP ════════════════════════════════════════════════ */
+function initMap(){
+  if(mapObj)return;
+  mapObj=L.map("reach-map",{zoomControl:true}).setView([9.08,8.68],6);
+  const osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {attribution:"© OpenStreetMap",maxZoom:18});
+  const sat=L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    {attribution:"© Esri",maxZoom:18});
+  osm.addTo(mapObj);
+  L.control.layers({"OpenStreetMap":osm,"Satellite":sat},{},{position:"topright"}).addTo(mapObj);
+}
+
+function ptColor(cat){
+  return CAT_COLOR[cat]||"#94a3b8";
+}
+
+function makeMarker(feature,latlng){
+  const p=feature.properties;
+  const col=ptColor(p.cat);
+  const m=L.circleMarker(latlng,{radius:5,fillColor:col,fillOpacity:.88,color:"#fff",weight:1});
+  m.bindPopup(`
+    <div style="font-family:Inter,sans-serif;font-size:11.5px;min-width:210px;">
+      <div style="background:#1a3a5c;color:#fff;padding:5px 9px;margin:-13px -13px 9px;
+           border-radius:4px 4px 0 0;font-weight:600;">📍 ${p.name}</div>
+      <table style="width:100%;border-collapse:collapse;">
+        <tr><td style="color:#666;padding:1.5px 0;">Ward</td><td style="font-weight:500;">${p.ward}</td></tr>
+        <tr><td style="color:#666;padding:1.5px 0;">LGA</td><td style="font-weight:500;">${p.lga}</td></tr>
+        <tr><td style="color:#666;padding:1.5px 0;">State</td><td style="font-weight:500;">${p.state}</td></tr>
+        <tr><td colspan="2"><hr style="margin:4px 0;"/></td></tr>
+        <tr><td style="color:#666;">Coverage</td><td><strong>${p.cov}%</strong></td></tr>
+        <tr><td style="color:#666;">Category</td>
+            <td><span style="background:${col};color:#fff;border-radius:4px;
+              padding:1px 6px;font-size:10.5px;font-weight:700;">${p.cat}</span></td></tr>
+        <tr><td style="color:#666;">Grids</td><td>${p.vgrids}/${p.grids} visited</td></tr>
+        <tr><td style="color:#666;">Time spent</td><td><strong>${p.time} min</strong></td></tr>
+        <tr><td style="color:#666;">Reached by</td>
+            <td style="color:#0d6efd;font-weight:700;">${p.by}</td></tr>
+      </table>
+    </div>`,{maxWidth:260});
+  return m;
+}
+
+async function loadMap(){
+  if(!jobId){toast("No analysis yet.","warning");return;}
+  initMap();
+  const btn=document.getElementById("load-map-btn");
+  btn.innerHTML='<span class="spin">⟳</span> Loading…';btn.disabled=true;
+
+  const state=document.getElementById("f-state").value;
+  const lga  =document.getElementById("f-lga").value;
+  const ward =document.getElementById("f-ward").value;
+  const st   =document.getElementById("f-status").value;
+  const cat  =document.getElementById("f-cat").value;
+  const by   =document.getElementById("f-by").value;
+
+  const url=`/api/mapdata/${jobId}?state=${e(state)}&lga=${e(lga)}&ward=${e(ward)}`+
+            `&status=${e(st)}&cat=${e(cat)}&reached_by=${e(by)}&limit=60000`;
+  try{
+    const r=await fetch(url);
+    if(!r.ok)throw new Error("Map data not ready");
+    const gj=await r.json();
+
+    if(clusterLayer)mapObj.removeLayer(clusterLayer);
+    clusterLayer=L.markerClusterGroup({
+      chunkedLoading:true,maxClusterRadius:40,spiderfyOnMaxZoom:true,showCoverageOnHover:false,
+      iconCreateFunction(cluster){
+        const n=cluster.getChildCount(),sz=n>1000?48:n>100?38:30;
+        return L.divIcon({html:`<div style="background:rgba(13,110,253,.85);color:#fff;
+          width:${sz}px;height:${sz}px;border-radius:50%;
+          display:flex;align-items:center;justify-content:center;
+          font-size:${sz>38?12:10}px;font-weight:700;
+          border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);">${n>999?Math.round(n/1000)+"k":n}</div>`,
+          className:"",iconSize:[sz,sz]});
+      }
+    });
+    L.geoJSON(gj,{pointToLayer:makeMarker}).addTo(clusterLayer);
+    clusterLayer.addTo(mapObj);
+
+    const pts=gj.features;
+    const catCounts={};
+    pts.forEach(f=>{const c=f.properties.cat||"Unknown";catCounts[c]=(catCounts[c]||0)+1;});
+
+    document.getElementById("map-pt-count").textContent=`${pts.length.toLocaleString()} settlements shown`;
+    document.getElementById("map-so").style.display="block";
+    document.getElementById("ms-show").textContent =pts.length.toLocaleString();
+    document.getElementById("ms-full").textContent =(catCounts["Fully Covered"]||0).toLocaleString();
+    document.getElementById("ms-part").textContent =(catCounts["Partially Covered"]||0).toLocaleString();
+    document.getElementById("ms-poor").textContent =(catCounts["Poorly Covered"]||0).toLocaleString();
+    document.getElementById("ms-nv").textContent   =(catCounts["Not Visited"]||0).toLocaleString();
+
+    if(pts.length>0){const b=clusterLayer.getBounds();if(b.isValid())mapObj.fitBounds(b,{padding:[20,20]});}
+    toast(`Map loaded: ${pts.length.toLocaleString()} settlements`,"success");
+  }catch(err){toast("Error: "+err.message,"danger");}
+  finally{btn.innerHTML='<i class="bi bi-arrow-clockwise me-1"></i>Reload Map';btn.disabled=false;}
+}
+function reloadMap(){loadMap();}
+function e(v){return encodeURIComponent(v||"");}
+
+/* ── Points layer toggle ── */
+let pointsVisible=true;
+function togglePoints(){
+  if(!mapObj)return;
+  const btn=document.getElementById("btn-points-layer");
+  if(pointsVisible){
+    if(clusterLayer)mapObj.removeLayer(clusterLayer);
+    pointsVisible=false;btn.classList.remove("active");
+  }else{
+    if(clusterLayer)clusterLayer.addTo(mapObj);
+    pointsVisible=true;btn.classList.add("active");
+  }
+}
+
+/* ── Voronoi settlement layer ── */
+let voronoiLayer=null, voronoiVisible=false;
+async function toggleVoronoi(){
+  if(!jobId){toast("Run the analysis first.","warning");return;}
+  initMap();
+  const btn=document.getElementById("btn-voronoi-layer");
+  if(voronoiVisible){
+    if(voronoiLayer)mapObj.removeLayer(voronoiLayer);
+    voronoiVisible=false;btn.classList.remove("active");return;
+  }
+  btn.innerHTML='<span class="spin">⟳</span> Loading Voronoi…';btn.disabled=true;
+  const state=document.getElementById("f-state").value;
+  const lga  =document.getElementById("f-lga").value;
+  const ward =document.getElementById("f-ward").value;
+  // Require at least ward filter to keep data manageable
+  if(!ward&&!lga&&!state){
+    toast("Select at least a State to load Voronoi polygons","warning");
+    btn.innerHTML='<div class="lc" style="background:#16a34a;"></div>Voronoi polygons';
+    btn.disabled=false;return;
+  }
+  const url=`/api/voronoi_settlements/${jobId}?state=${e(state)}&lga=${e(lga)}&ward=${e(ward)}&limit=3000`;
+  try{
+    const r=await fetch(url);
+    if(!r.ok)throw new Error(await r.text());
+    const gj=await r.json();
+    if(voronoiLayer)mapObj.removeLayer(voronoiLayer);
+    voronoiLayer=L.geoJSON(gj,{
+      style(feature){
+        const col=CAT_COLOR[feature.properties.cat]||"#94a3b8";
+        return{fillColor:col,fillOpacity:.55,color:"#fff",weight:0.6,opacity:.8};
+      },
+      onEachFeature(feature,layer){
+        const p=feature.properties;
+        const col=CAT_COLOR[p.cat]||"#94a3b8";
+        layer.bindPopup(`
+          <div style="font-family:Inter,sans-serif;font-size:11.5px;min-width:215px;">
+            <div style="background:#1a3a5c;color:#fff;padding:5px 9px;margin:-13px -13px 9px;
+                 border-radius:4px 4px 0 0;font-weight:600;">🔷 ${p.name}</div>
+            <table style="width:100%;border-collapse:collapse;">
+              <tr><td style="color:#666;">Ward</td><td style="font-weight:500;">${p.ward}</td></tr>
+              <tr><td style="color:#666;">LGA</td><td>${p.lga}</td></tr>
+              <tr><td colspan="2"><hr style="margin:4px 0;"/></td></tr>
+              <tr><td style="color:#666;">Grids total</td><td><strong>${p.grids}</strong></td></tr>
+              <tr><td style="color:#666;">Visited grids</td>
+                  <td><strong style="color:#16a34a;">${p.vgrids}</strong> / ${p.grids}</td></tr>
+              <tr><td style="color:#666;">Coverage</td><td><strong>${p.cov}%</strong></td></tr>
+              <tr><td style="color:#666;">Category</td>
+                  <td><span style="background:${col};color:#fff;border-radius:4px;
+                    padding:1px 6px;font-size:10px;font-weight:700;">${p.cat}</span></td></tr>
+              <tr><td style="color:#666;">Time spent</td><td>${p.time} min</td></tr>
+              <tr><td style="color:#666;">Reached by</td>
+                  <td style="color:#0d6efd;font-weight:600;">${p.by}</td></tr>
+            </table>
+          </div>`,{maxWidth:260});
+        // Highlight on hover
+        layer.on("mouseover",function(){this.setStyle({fillOpacity:.75,weight:1.5});});
+        layer.on("mouseout", function(){voronoiLayer.resetStyle(this);});
+      }
+    }).addTo(mapObj);
+    voronoiVisible=true;btn.classList.add("active");
+    if(gj.features?.length>0)mapObj.fitBounds(voronoiLayer.getBounds(),{padding:[10,10]});
+    toast(`Voronoi loaded: ${gj.features?.length||0} settlements`,"success");
+  }catch(err){toast("Voronoi error: "+err.message,"danger");}
+  finally{btn.innerHTML='<div class="lc" style="background:#16a34a;"></div>Voronoi polygons';btn.disabled=false;}
+}
+
+/* ── Grid cells layer (green = visited, red = not visited) ── */
+let gridLayer=null, gridVisible=false;
+async function toggleGrids(){
+  if(!jobId){toast("Run the analysis first.","warning");return;}
+  initMap();
+  const btn=document.getElementById("btn-grids-layer");
+  const noteEl=document.getElementById("grids-note");
+  if(gridVisible){
+    if(gridLayer)mapObj.removeLayer(gridLayer);
+    gridVisible=false;btn.classList.remove("active");noteEl.style.display="none";return;
+  }
+  const lga  =document.getElementById("f-lga").value;
+  const ward =document.getElementById("f-ward").value;
+  const state=document.getElementById("f-state").value;
+  if(!ward&&!lga){
+    noteEl.style.display="block";
+    toast("Select a Ward or LGA before loading grid cells","warning");return;
+  }
+  noteEl.style.display="none";
+  btn.innerHTML='<span class="spin">⟳</span> Loading grids…';btn.disabled=true;
+  const url=`/api/grid_cells/${jobId}?state=${e(state)}&lga=${e(lga)}&ward=${e(ward)}&limit=5000`;
+  try{
+    const r=await fetch(url);
+    if(!r.ok){const d=await r.json();throw new Error(d.error||"Failed");}
+    const gj=await r.json();
+    if(gridLayer)mapObj.removeLayer(gridLayer);
+    gridLayer=L.geoJSON(gj,{
+      style(feature){
+        const p=feature.properties;
+        return{fillColor:p.color,fillOpacity:p.opacity,color:"#fff",weight:0.3,opacity:.5};
+      },
+      onEachFeature(feature,layer){
+        const p=feature.properties;
+        layer.bindPopup(
+          `<div style="font-family:Inter,sans-serif;font-size:11px;">
+            <strong>Grid #${p.grid_id}</strong><br/>
+            <span style="color:${p.visited?"#16a34a":"#dc2626"};font-weight:700;">
+              ${p.visited?"✓ Visited":"✗ Not Visited"}</span>
+          </div>`,{maxWidth:140});
+      }
+    }).addTo(mapObj);
+    gridVisible=true;btn.classList.add("active");
+    const vis=gj.features.filter(f=>f.properties.visited).length;
+    const notVis=gj.features.length-vis;
+    if(gj.features?.length>0)mapObj.fitBounds(gridLayer.getBounds(),{padding:[10,10]});
+    toast(`Grids loaded: ${vis.toLocaleString()} visited (green) · ${notVis.toLocaleString()} not visited (red)`,"success");
+  }catch(err){toast("Grid error: "+err.message,"danger");}
+  finally{btn.innerHTML='<div class="lc" style="background:#dc2626;"></div>Grid cells (green/red)';btn.disabled=false;}
+}
+
+/* ── Boundary overlays ── */
+function boundaryStyle(feature){
+  const col=CAT_COLOR[feature.properties.cat]||"#94a3b8";
+  return {fillColor:col,fillOpacity:.28,color:col,weight:1.5,opacity:.7};
+}
+
+function boundaryPopup(feature){
+  const p=feature.properties;
+  const col=CAT_COLOR[p.cat]||"#94a3b8";
+  const nameParts=[p.state_name,p.lga_name,p.ward_name].filter(Boolean);
+  return `<div style="font-family:Inter,sans-serif;font-size:11.5px;min-width:200px;">
+    <div style="background:#1a3a5c;color:#fff;padding:5px 9px;margin:-13px -13px 9px;
+         border-radius:4px 4px 0 0;font-weight:600;">📊 ${nameParts.join(" › ")}</div>
+    <table style="width:100%;border-collapse:collapse;">
+      <tr><td style="color:#666;">Settlements</td><td><strong>${(p.total||0).toLocaleString()}</strong></td></tr>
+      <tr><td style="color:#666;">Visited</td><td>${(p.visited||0).toLocaleString()} (${p.visit_pct||0}%)</td></tr>
+      <tr><td style="color:#666;">Avg Coverage</td><td><strong>${p.avg_cov||0}%</strong></td></tr>
+      <tr><td style="color:#666;">Category</td>
+          <td><span style="background:${col};color:#fff;border-radius:4px;
+            padding:1px 6px;font-size:10.5px;font-weight:700;">${p.cat||"—"}</span></td></tr>
+      <tr><td style="color:#666;">Time Spent</td><td><strong>${(p.total_time||0).toLocaleString()} min</strong></td></tr>
+      <tr><td colspan="2" style="padding-top:4px;font-size:10.5px;color:#666;">
+        Fully:${p.fully_covered||0} | Partial:${p.partially_covered||0} | Poorly:${p.poorly_covered||0} | NV:${p.not_visited_n||0}
+      </td></tr>
+    </table></div>`;
+}
+
+async function toggleBoundary(level){
+  if(!jobId)return;
+  initMap();
+  const btn=document.getElementById(`btn-${level}-layer`);
+  const isActive=activeBoundary[level];
+
+  if(isActive){
+    if(boundaryLayers[level])mapObj.removeLayer(boundaryLayers[level]);
+    activeBoundary[level]=false;
+    btn.classList.remove("active");
+    return;
+  }
+
+  btn.innerHTML=`<span class="spin">⟳</span> Loading ${level}…`;
+  btn.disabled=true;
+
+  const state=document.getElementById("f-state").value;
+  const lga  =document.getElementById("f-lga").value;
+  let url=`/api/boundaries/${jobId}?level=${level}`;
+  if(level==="ward"&&lga) url+=`&lga=${e(lga)}`;
+  if(level==="ward"&&state) url+=`&state=${e(state)}`;
+
+  try{
+    const r=await fetch(url);
+    if(!r.ok)throw new Error("Boundaries not ready (run analysis first)");
+    const gj=await r.json();
+    if(boundaryLayers[level])mapObj.removeLayer(boundaryLayers[level]);
+    boundaryLayers[level]=L.geoJSON(gj,{
+      style:boundaryStyle,
+      onEachFeature:(f,layer)=>layer.bindPopup(boundaryPopup(f)),
+    }).addTo(mapObj);
+    activeBoundary[level]=true;
+    btn.classList.add("active");
+    if(gj.features?.length>0)mapObj.fitBounds(boundaryLayers[level].getBounds(),{padding:[10,10]});
+    const lLabel={state:"State",lga:"LGA",ward:"Ward"}[level];
+    toast(`${lLabel} boundaries loaded: ${gj.features?.length||0} polygons`,"success");
+  }catch(err){toast("Boundary error: "+err.message,"danger");}
+  finally{
+    const icons={state:"bi-flag",lga:"bi-geo",ward:"bi-pin-map"};
+    const labels={state:"State boundaries",lga:"LGA boundaries",ward:"Ward boundaries"};
+    const lcols={state:"#1e40af",lga:"#0891b2",ward:"#7c3aed"};
+    btn.innerHTML=`<div class="lc" style="background:${lcols[level]};"></div>${labels[level]}`;
+    btn.disabled=false;
+  }
+}
+
+/* ── Hierarchical filter ── */
+async function loadFilterTree(){
+  if(!jobId)return;
+  try{
+    const r=await fetch(`/api/filter_tree/${jobId}`);
+    filterTree=await r.json();
+    const states=Object.keys(filterTree).sort();
+    // Map state filter
+    const fs=document.getElementById("f-state");
+    fs.innerHTML='<option value="">All States</option>';
+    states.forEach(s=>{const o=document.createElement("option");o.value=s;o.textContent=s;fs.appendChild(o);});
+    // Summary ward state filter
+    const wSt=document.getElementById("ward-state-filter");
+    const lgaSt=document.getElementById("lga-state-filter");
+    wSt.innerHTML=lgaSt.innerHTML='<option value="">All States</option>';
+    states.forEach(s=>{
+      [wSt,lgaSt].forEach(sel=>{const o=document.createElement("option");o.value=s;o.textContent=s;sel.appendChild(o);});
+    });
+  }catch(e){}
+}
+
+async function onStateChange(){
+  const state=document.getElementById("f-state").value;
+  const fl=document.getElementById("f-lga");
+  fl.innerHTML='<option value="">All LGAs</option>';
+  document.getElementById("f-ward").innerHTML='<option value="">All Wards</option>';
+  if(!state){reloadBoundaryIfActive();return;}
+  const lgas=filterTree[state]?Object.keys(filterTree[state]).sort():[];
+  lgas.forEach(l=>{const o=document.createElement("option");o.value=l;o.textContent=l;fl.appendChild(o);});
+  reloadBoundaryIfActive();
+}
+async function onLgaChange(){
+  const state=document.getElementById("f-state").value;
+  const lga  =document.getElementById("f-lga").value;
+  const fw=document.getElementById("f-ward");
+  fw.innerHTML='<option value="">All Wards</option>';
+  if(!lga)return;
+  const wards=filterTree[state]?.[lga]||[];
+  wards.sort().forEach(w=>{const o=document.createElement("option");o.value=w;o.textContent=w;fw.appendChild(o);});
+}
+function reloadBoundaryIfActive(){
+  ["state","lga","ward"].forEach(l=>{if(activeBoundary[l])toggleBoundary(l).then(()=>toggleBoundary(l));});
+}
+
+/* ═══ COVERAGE SUMMARY ══════════════════════════════════ */
+async function loadSummary(level){
+  if(!jobId)return;
+  if(summaryCache[level])return renderSummaryTable(level,summaryCache[level]);
+  try{
+    const r=await fetch(`/api/admin_summary/${jobId}?level=${level}`);
+    const data=await r.json();
+    summaryCache[level]=data;
+    renderSummaryTable(level,data);
+  }catch(e){toast("Summary error: "+e.message,"danger");}
+}
+async function loadSummaryFiltered(level){
+  const stateF=(level==="lga")?document.getElementById("lga-state-filter").value
+               :(level==="ward")?document.getElementById("ward-state-filter").value:"";
+  const lgaF  =(level==="ward")?document.getElementById("ward-lga-filter").value:"";
+  let url=`/api/admin_summary/${jobId}?level=${level}`;
+  if(stateF) url+=`&state=${e(stateF)}`;
+  if(lgaF)   url+=`&lga=${e(lgaF)}`;
+  try{
+    const r=await fetch(url);
+    const data=await r.json();
+    renderSummaryTable(level,data);
+  }catch(err){toast("Error: "+err.message,"danger");}
+}
+async function onWardStateChange(){
+  const stateV=document.getElementById("ward-state-filter").value;
+  const lgaSel=document.getElementById("ward-lga-filter");
+  lgaSel.innerHTML='<option value="">All LGAs</option>';
+  if(stateV&&filterTree[stateV]){
+    Object.keys(filterTree[stateV]).sort().forEach(l=>{
+      const o=document.createElement("option");o.value=l;o.textContent=l;lgaSel.appendChild(o);
+    });
+  }
+  await loadSummaryFiltered("ward");
+}
+
+function catBadge(cat){
+  const cls=CAT_CLASS[cat]||"cat-nv";
+  return `<span class="cat-badge ${cls}">${cat||"—"}</span>`;
+}
+
+function renderSummaryTable(level,rows){
+  filteredRows[level]=rows;
+
+  // Summary cards
+  const full  =rows.filter(r=>r.cat==="Fully Covered").length;
+  const part  =rows.filter(r=>r.cat==="Partially Covered").length;
+  const poor  =rows.filter(r=>r.cat==="Poorly Covered"||r.cat==="Not Visited").length;
+  document.getElementById("sc-total").textContent=rows.length.toLocaleString();
+  document.getElementById("sc-full").textContent=full.toLocaleString();
+  document.getElementById("sc-part").textContent=part.toLocaleString();
+  document.getElementById("sc-poor").textContent=poor.toLocaleString();
+
+  const countEl=document.getElementById(`sum-${level}-count`);
+  if(countEl)countEl.textContent=`${rows.length.toLocaleString()} ${level}s`;
+
+  renderTableRows(level,rows);
+}
+
+function renderTableRows(level,rows){
+  const tbody=document.getElementById(`tbody-${level}`);
+  if(!rows.length){tbody.innerHTML=`<tr><td colspan="20" class="text-center text-muted py-4">No data</td></tr>`;return;}
+  tbody.innerHTML=rows.map(r=>{
+    const cov=r.avg_cov||0;
+    const col=cov>=75?"#15803d":cov>=45?"#f59e0b":cov>0?"#ef4444":"#94a3b8";
+    const base=`<td>${r.total?.toLocaleString()||0}</td>
+      <td style="color:#15803d;font-weight:600;">${r.visited?.toLocaleString()||0}</td>
+      <td style="color:#ef4444;font-weight:600;">${r.not_visited_n?.toLocaleString()||0}</td>
+      <td><strong>${r.visit_pct||0}%</strong></td>
+      <td><strong style="color:${col};">${cov}%</strong></td>
+      <td>${catBadge(r.cat)}</td>
+      <td style="color:#15803d;">${r.fully_covered||0}</td>
+      <td style="color:#f59e0b;">${r.partially_covered||0}</td>
+      <td style="color:#ef4444;">${r.poorly_covered||0}</td>
+      <td style="color:#94a3b8;">${r.not_visited_n||0}</td>
+      <td>${(r.total_time||0).toLocaleString()}</td>
+      <td class="cov-bar-cell"><div class="cb"><div class="cb-fill" style="width:${Math.min(cov,100)}%;background:${col};"></div></div></td>`;
+    if(level==="state")
+      return `<tr><td style="font-weight:600;">${r.state_name||""}</td>${base}</tr>`;
+    if(level==="lga")
+      return `<tr><td>${r.state_name||""}</td><td style="font-weight:600;">${r.lga_name||""}</td>${base}</tr>`;
+    return `<tr><td>${r.state_name||""}</td><td>${r.lga_name||""}</td>
+      <td style="font-weight:600;">${r.ward_name||""}</td>${base}</tr>`;
+  }).join("");
+}
+
+function filterTable(level){
+  const q=(document.getElementById(`srch-${level}`)?.value||"").toLowerCase();
+  const rows=(summaryCache[level]||[]).filter(r=>JSON.stringify(r).toLowerCase().includes(q));
+  filteredRows[level]=rows;
+  renderTableRows(level,rows);
+}
+
+function sortTable(level){
+  const sortVal=document.getElementById(`sort-${level}`)?.value||"avg_cov_desc";
+  const [field,dir]=sortVal.split("_desc").length>1?[sortVal.replace("_desc",""),"desc"]
+                                                    :[sortVal.replace("_asc",""),"asc"];
+  const rows=[...(filteredRows[level]||[])];
+  rows.sort((a,b)=>{
+    const va=a[field]??0,vb=b[field]??0;
+    return dir==="desc"?(vb>va?1:vb<va?-1:0):(va>vb?1:va<vb?-1:0);
+  });
+  renderTableRows(level,rows);
+}
+
+/* ═══ UTILITIES ══════════════════════════════════════════ */
+function doDownload(){if(jobId)window.location.href=`/download/${jobId}`;}
+function showErr(msg){document.getElementById("err-box").textContent=msg;document.getElementById("err-wrap").style.display="block";}
+function hideErr(){document.getElementById("err-wrap").style.display="none";}
+function toast(msg,type="info"){
+  const c={success:"#198754",danger:"#dc3545",warning:"#fd7e14",info:"#0dcaf0"};
+  const el=document.createElement("div");
+  el.style.cssText=`background:${c[type]};color:#fff;padding:.62rem 1rem;
+    border-radius:10px;margin-top:.45rem;font-size:.81rem;
+    box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:380px;animation:slideIn .3s ease;`;
+  el.innerHTML=`<i class="bi bi-${type==="success"?"check":"exclamation"}-circle-fill me-2"></i>${msg}`;
+  document.getElementById("tc").appendChild(el);
+  setTimeout(()=>el.remove(),6000);
+}
+// Invalidate map on tab switch
+document.getElementById("tab-map-link").addEventListener("shown.bs.tab",()=>{
+  if(mapObj)setTimeout(()=>mapObj.invalidateSize(),100);
+});
+// Auto-load state summary when switching to summary tab
+document.getElementById("tab-summary-link").addEventListener("shown.bs.tab",()=>{
+  if(jobId&&summaryCache["state"]===null)loadSummary("state");
+});
+window.addEventListener("beforeunload",()=>{if(jobId)navigator.sendBeacon(`/cleanup/${jobId}`,"");});
+</script>
+</body>
+</html>
